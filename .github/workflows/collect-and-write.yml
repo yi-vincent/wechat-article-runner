@@ -33,7 +33,7 @@ on:
         type: boolean
         default: false
       mode:
-        description: "留空 = 常规写稿；radar = 白天加扫：只写公众号雷达里官方号 / 重点号的新事件；patch = 晚间补丁档：只写当天的热修 / 职业调整 / 规则改动；news = 白天新消息轮（每 90 分钟）：只写当天 07:00 之后新出的消息；pick = 点名写稿：只写 pick 指定的那一个雷达事件 / 库存题。都是没有可写的就一篇不写"
+        description: "留空 = 常规写稿；radar = 公众号雷达加扫（2026-12-01 起服务器不再定时触发，只留手动）：只写官方号 / 重点号的新事件；patch = 晚间补丁档：只写当天的热修 / 职业调整 / 规则改动；news = 新消息轮（2026-12-01 起每天 19:00 一轮）：只写当天 07:00 之后新出的消息；pick = 点名写稿：只写 pick 指定的那一个雷达事件 / 库存题。都是没有可写的就一篇不写"
         type: string
         default: ""
       pick:
@@ -58,9 +58,9 @@ jobs:
       NO_PR: ${{ github.event_name == 'workflow_dispatch' && inputs.no_pr || false }}
       NEWS_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.news_id || '' }}
       MAX_ARTICLES: ${{ github.event_name == 'workflow_dispatch' && inputs.limit || vars.MAX_ARTICLES || '5' }}
-      # radar = 服务器白天加扫触发的那几轮（私有仓库 config/schedule.yaml 的 radar，pipeline/daily_ops.py radar）
+      # radar = 公众号雷达加扫（私有仓库 config/schedule.yaml 的 radar，pipeline/daily_ops.py radar）；2026-12-01 起 radar.at 为空，服务器不再定时触发
       # patch = 服务器每天 18:00 触发的晚间补丁档（schedule.yaml 的 patch，2026-11-17）；变量名沿用 RADAR_MODE
-      # news = 服务器白天 10:00–20:30 每 90 分钟触发的新消息轮（schedule.yaml 的 news，2026-11-18）
+      # news = 新消息轮（schedule.yaml 的 news）：2026-12-01 起每天只在 19:00 触发一轮，此前是 10:00–20:30 每 90 分钟一次
       RADAR_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || '' }}
       # pick = 通知里「写这篇」按钮触发的点名写稿（私有仓库 pipeline/pickbot，2026-11-26）：只写 PICK_EVENT 这一个事件 / 库存题
       PICK_EVENT: ${{ github.event_name == 'workflow_dispatch' && inputs.pick || '' }}
@@ -321,10 +321,10 @@ jobs:
             其余条目一律不碰、不 mark，留给明早那轮；篇数下限、选题配比、速递、凑缺顺位都不适用。
 
             【模式=news 时，这一段覆盖下面关于「四个 todo 清零」「篇数下限」「选题配比」的要求；模式=常规 / radar / patch 时忽略这一段】
-            这是白天的新消息轮（每 90 分钟一次）：只写今天 07:00（北京时间）之后才发出来的新消息，照 brief「白天新消息轮」一节做。
+            这是今天唯一的一轮新消息轮（每天 19:00 跑一次，白天不再另外加扫）：只写今天 07:00（北京时间）之后才发出来的新消息，照 brief「白天新消息轮」一节做。先把三条命令列出的候选全部看完，再挑最该写的，不要看到第一条能写的就动笔。
             跑 python3 articles/wh_fetch.py todo、python3 articles/bz_fetch.py todo、python3 articles/wx_fetch.py todo --pri --after ${{ env.DAY }}T07:00，只看发布时间在今天 07:00 之后的条目：
             补丁类（热修 / 职业调整 / 规则改动）照 brief「补丁资讯」写，news_type: patch；官方公告、Wowhead 新闻、蓝帖、官方号 / 重点号事件里读者今天就用得上的，写成非头条短稿（500–700 字够了）。
-            今天前面几轮写过的同一件事不重写（先看 used_news.yaml 里 used_at 是今天的条目）；纯消息、题小的、今天用不上的一律不碰、不 mark，留给明早那轮并速递。
+            今天早上那轮和本机已经写过的同一件事不重写（先看 used_news.yaml 里 used_at 是今天的条目）；纯消息、题小的、今天用不上的一律不碰、不 mark，留给明早那轮并速递。
             今天账本里已有 6 篇及以上时只写补丁类。不凑篇数：没有可写的就一篇不写，直接结束；篇数下限、选题配比、速递、凑缺顺位、NGA 热帖都不适用；最多写 MAX_ARTICLES 篇。
             新稿的 used_news note 里写「白天新消息轮」，不标「本批头条」。
 
@@ -480,7 +480,7 @@ jobs:
           fi
           # 公众号雷达还剩几个事件 agent 没处理：只提醒、不拦 PR（拦了会连同已写好的稿一起丢），下一轮还会列出来
           # 白天各轮只数自己范围内的事件（2026-11-26 用户定）：radar = 官方号 / 重点号；news / patch = 官方号 / 重点号且今天 07:00 后发的。
-          # 其余事件按 brief 留给明早 07:00 那轮，不算「没处理」，只在 summary 里记一句——此前按全量数，news 轮每 90 分钟报一次误报。
+          # 其余事件按 brief 留给明早 07:00 那轮，不算「没处理」，只在 summary 里记一句——此前按全量数，news 轮每跑一次就报一次误报。
           if [ -f articles/wx_fetch.py ] && [ -f articles/wx_events.json ]; then
             case "${RADAR_MODE:-}" in
               radar) SCOPE=(--pri) ;;
