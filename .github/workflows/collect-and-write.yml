@@ -348,6 +348,7 @@ jobs:
             取不到全文等工具问题不要 mark，名额用完还值得写的也不要 mark，留到下一轮并在最终回复里写明。
             篇数：每天至少 3 篇是硬下限（2026-10-26 用户定）——本机当天已推 main 的稿（used_news 里 used_at=今天的）算进 3 篇，按差额写；上限不变，常规无限 caps.forever_normal 篇、正式服 + 经典60 另加 caps.others_normal 篇（config/versions.yaml），内容多时无限最多 MAX_ARTICLES 篇、正式服 + 经典60 最多 caps.others 篇，超过常规的每篇都要满足 brief「本轮写几篇」的加篇条件，最终回复写明凭哪条加的。差额按 brief 的凑缺顺位补：① ③④ 话题稿 → ② 专业 / 开服攻略日历（articles/topic-backlog.md 的专业总览类，GHA 可以直接写，照常过闸门）→ ③ 存量合辑 → ④ 速递。一篇只写一个版本，used_news 记 version。实在凑不满 3 篇，最终回复写明缺几篇、缺在哪——闸门会对当天篇数做检查，不足 3 只提醒不拦，但缺额必须交代。
             公众号和 NGA 帖子不当信源：追得到原始出处的按出处写；玩家在聊的现象写成话题稿，事实用官方 / Wowhead / 客户端核实，不改写对方内容（brief ③④）。不要用 websearch。
+            标题亮出出处（2026-12-04 用户定，所有模式、所有稿型都适用，细则在 brief「补丁资讯」第 3 点下和 AGENTS.md「标题亮出出处」）：标题说的那件事出自蓝贴（主信源 blue_post，或 Wowhead 整理蓝贴、also_uses 记了蓝贴）→ 标题写「蓝贴」两个字；出自官网 / 官方号公告、开发者播客和采访 → 标题写「官方」或「暴雪」；出自线上热修数据对比、数据挖掘、玩家实测而蓝贴没写的 → 不许写「蓝贴」，补丁资讯里写「暴雪热修」。出处词算进 30 字，可以直接当钩子的主语（「暴雪亲口说了」「蓝贴确认」）；同批标题别都以出处词开头。正文第一次引到时也写明出处。lint title-source-credit 只拦得住蓝贴那几种，「官方 / 暴雪」那条 lint 查不了，起标题时自己对一遍账本。
             禁止 wewrite publish。四个 todo 都为 0 就结束，不要改无关文件。
             只改工作区文件：articles/、pipeline/pending_publish.yaml、pipeline/runs/。articles/wx_events.json 是雷达账本，不要改。
             不要 git commit、不要 git push、不要开 PR；提交由后面的 workflow step 做。
