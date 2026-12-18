@@ -355,9 +355,46 @@ jobs:
         run: |
           set -euo pipefail
           opencode --version
+          # 诊断记录（2026-12-18）：run 234 写稿到第 17 分钟时托管机器失联（"lost communication"），日志、artifact、通知全没了，
+          # 查不出是 GitHub 的机器故障还是写稿过程把机器拖死。现在写稿期间每 30 秒记一次内存 / 负载 / 磁盘 / 占内存最多的进程：
+          #   - 完整记录（含进程命令行）只进 $PRIV/diag*.log（加密 artifact）；
+          #   - 公开日志每 2 分钟一行，只有数字和进程名（python / node 这类），机器失联前的走势在 Actions 页面上能看到；
+          #   - 可用内存 < 500MB 或磁盘 < 300MB 时主动中止写稿：这一步按普通失败收场，日志、artifact、通知都还在，不再把整台机器拖死。
+          # 这里不放任何 token（写稿 agent 和它同机同用户），所以不往机器外面传；机器本身突然没了的情况只能靠公开日志里最后几行判断。
+          : > "$PRIV/opencode.log"
+          setsid opencode run --model "${OPENCODE_MODEL}" --print-logs "${PROMPT}" > "$PRIV/opencode.log" 2>&1 &
+          OC=$!
+          (
+            set +e
+            n=0
+            while kill -0 "$OC" 2>/dev/null; do
+              avail=$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)
+              load=$(cut -d' ' -f1-3 /proc/loadavg)
+              disk=$(df -m --output=avail "${GITHUB_WORKSPACE}" | tail -n 1 | tr -d ' ')
+              lines=$(wc -l < "$PRIV/opencode.log" | tr -d ' ')
+              top=$(ps -eo rss=,comm= --sort=-rss | head -n 5 | awk '{printf "%s:%dM ", $2, $1/1024}')
+              line="$(date -u +%H:%M:%S) mem_avail=${avail}M load=${load} disk_free=${disk}M oc_log=${lines} top=[ ${top}]"
+              echo "$line" >> "$PRIV/diag.log"
+              { echo "== $line"; ps -eo pid,ppid,rss,pcpu,etime,args --sort=-rss | head -n 15 | cut -c1-300; } >> "$PRIV/diag-ps.log"
+              [ $((n % 4)) -eq 0 ] && echo "diag $line"
+              if [ "${avail:-9999}" -lt 500 ] || [ "${disk:-9999}" -lt 300 ]; then
+                echo "机器资源快用完（可用内存 ${avail}M、磁盘 ${disk}M），已主动中止写稿；占内存最多：${top}" > "$PRIV/diag_kill.txt"
+                echo "::error::机器资源快用完（可用内存 ${avail}M、磁盘 ${disk}M），已主动中止写稿"
+                echo "diag $line"
+                kill -TERM -- "-$OC" 2>/dev/null; sleep 5; kill -KILL -- "-$OC" 2>/dev/null
+                break
+              fi
+              n=$((n + 1))
+              sleep 30
+            done
+          ) &
+          MON=$!
           rc=0
-          opencode run --model "${OPENCODE_MODEL}" --print-logs "${PROMPT}" > "$PRIV/opencode.log" 2>&1 || rc=$?
+          wait "$OC" || rc=$?
+          kill "$MON" 2>/dev/null || true
+          wait "$MON" 2>/dev/null || true
           echo "opencode 退出码 $rc，日志 $(wc -l < "$PRIV/opencode.log") 行（在加密 artifact 里）"
+          [ -s "$PRIV/diag.log" ] && echo "diag 末行 $(tail -n 1 "$PRIV/diag.log")；可用内存最低 $(grep -o 'mem_avail=[0-9]*' "$PRIV/diag.log" | cut -d= -f2 | sort -n | head -n 1)M"
           exit $rc
 
       - name: Scrub watermarks
@@ -767,7 +804,9 @@ jobs:
           if [ "$S_AGENT" = failure ]; then
             # 模型额度用完（智谱 5 小时上限）单独报清楚：稿写到一半全丢，重置后再点一次「写这篇」或等下一轮（2026-11-26 run 153 首例）
             RESET=$(grep -o "限额将在 [0-9T:-]* [0-9:]* 重置" "$PRIV/opencode.log" 2>/dev/null | tail -1 | sed -E 's/限额将在 (.*) 重置/\1/')
-            if grep -q "使用上限" "$PRIV/opencode.log" 2>/dev/null; then
+            if [ -s "$PRIV/diag_kill.txt" ]; then
+              item fail agent "✗ $(cat "$PRIV/diag_kill.txt")" "$PRIV/diag.log"
+            elif grep -q "使用上限" "$PRIV/opencode.log" 2>/dev/null; then
               item fail agent "✗ 模型额度用完（5 小时上限，${RESET:-重置时间见日志} 重置），本轮稿没写成；重置后再点「写这篇」或等下一轮" "$PRIV/opencode.log"
             else
               item fail agent "✗ OpenCode 写稿失败或超时" "$PRIV/opencode.log"
