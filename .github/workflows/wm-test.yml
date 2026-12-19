@@ -27,7 +27,7 @@ on:
         options: [mosaic, crop]
         default: mosaic
       model:
-        description: "视觉模型（留空用 vars.WM_MODEL，再空则 glm-5.3-flash）"
+        description: "视觉模型（留空用 vars.WM_MODEL，再空则 glm-5.4）"
         type: string
         default: ""
 
@@ -73,7 +73,7 @@ jobs:
       - name: Run detection
         env:
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
-          WM_MODEL: ${{ inputs.model || vars.WM_MODEL || 'glm-5.3-flash' }}
+          WM_MODEL: ${{ inputs.model || vars.WM_MODEL || 'glm-5.4' }}
           WM_MODE: ${{ inputs.mode }}
           WM_ORIG_DIR: ${{ runner.temp }}/wmtest/orig
           REPEAT: ${{ inputs.repeat }}

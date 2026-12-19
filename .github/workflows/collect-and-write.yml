@@ -141,7 +141,7 @@ jobs:
         if: env.FETCH_ONLY == 'true'
         env:
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
-          WM_MODEL: ${{ vars.WM_MODEL || 'glm-5.3-flash' }}
+          WM_MODEL: ${{ vars.WM_MODEL || 'glm-5.4' }}
           WM_MODE: ${{ vars.WM_MODE || 'mosaic' }}
         run: |
           set -euo pipefail
@@ -203,7 +203,7 @@ jobs:
           WX2RSS_URL: ${{ secrets.WX2RSS_URL }}
           WX2RSS_TOKEN: ${{ secrets.WX2RSS_TOKEN }}
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
-          WM_MODEL: ${{ vars.WM_MODEL || 'glm-5.3-flash' }}
+          WM_MODEL: ${{ vars.WM_MODEL || 'glm-5.4' }}
           WX_CACHE: ${{ runner.temp }}/wx-cache
         run: |
           set -uo pipefail
@@ -296,7 +296,7 @@ jobs:
         timeout-minutes: 150
         env:
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
-          OPENCODE_MODEL: ${{ vars.ZHIPU_OPENCODE_MODEL || 'zhipu/glm-5.3-flash' }}
+          OPENCODE_MODEL: ${{ vars.ZHIPU_OPENCODE_MODEL || 'zhipu/glm-5.4' }}
           # 雷达那一步把公众号全文缓存在这里，agent 调 wx_fetch.py get 读缓存（不给 agent WX2RSS token）
           WX_CACHE: ${{ runner.temp }}/wx-cache
           PROMPT: |
@@ -405,7 +405,7 @@ jobs:
         timeout-minutes: 15
         env:
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
-          WM_MODEL: ${{ vars.WM_MODEL || 'glm-5.3-flash' }}
+          WM_MODEL: ${{ vars.WM_MODEL || 'glm-5.4' }}
           WM_MODE: ${{ vars.WM_MODE || 'mosaic' }}
         run: |
           # 视觉模型检测本轮新增/改动的 articles/images/*，有网站水印（Wowhead 爪子 logo）就打码或裁底。
@@ -667,7 +667,7 @@ jobs:
             no=$(basename "$f" | cut -d- -f1 | sed 's/^0*//')
             python3 pipeline/eventlog.py --actor gha --run-id "${{ github.run_id }}" \
               --stage written --series "$no" \
-              --field model="${{ vars.ZHIPU_OPENCODE_MODEL || 'zhipu/glm-5.3-flash' }}" \
+              --field model="${{ vars.ZHIPU_OPENCODE_MODEL || 'zhipu/glm-5.4' }}" \
               --field file="$(basename "$f")" --field branch="${AUTO_BRANCH}" --field checks=pass \
               >/dev/null
           done
