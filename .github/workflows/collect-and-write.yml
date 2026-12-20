@@ -894,5 +894,7 @@ jobs:
           else
             # send.log 里只有 Message Pusher 的返回（它自己的提示或企微 errmsg），不含内容；企微 errmsg 带服务器 IP，遮掉
             WHY="$(grep -oE '"message":"[^"]*"' "$N/send.log" | head -n 1 | sed -E 's/from ip: [^ ,"]+/from ip: ***/')"
+            # 没有 message 字段时（HTTP 4xx/5xx、超时、连不上），notify.py 打的是「告警发送失败：…」/「告警被拒：…」，取那一行；地址遮掉，免得 webhook 编号进公开日志
+            [ -z "$WHY" ] && WHY="$(grep -m1 -E '告警(发送失败|被拒|组装失败)' "$N/send.log" | cut -c1-200 | sed -E 's#https?://[^ "]+#<url>#g; s/from ip: [^ ,"]+/from ip: ***/')"
             echo "::warning::企业微信推送失败（${WHY:-没有返回信息}；「Webhook 构建规则解析失败」= Message Pusher 里这个 webhook 的规则没配成原样透传）"
           fi
